@@ -30,6 +30,7 @@ public sealed class SettingsService
 
     public AppSettings Load()
     {
+        RecoveredSettingsPath = null;
         if (!File.Exists(_settingsPath))
         {
             var imported = TryImportLegacyPreferences();
@@ -41,8 +42,20 @@ public sealed class SettingsService
         }
 
         var raw = File.ReadAllText(_settingsPath, Encoding.UTF8);
-        var settings = JsonSerializer.Deserialize<AppSettings>(raw) ?? new AppSettings();
-        return Normalize(settings);
+        try
+        {
+            var settings = JsonSerializer.Deserialize<AppSettings>(raw);
+            if (settings is not null) return Normalize(settings);
+        }
+        catch (JsonException)
+        {
+            // Keep the original bytes for recovery and let startup continue with defaults.
+        }
+
+        var recoveredPath = _settingsPath + "." + Guid.NewGuid().ToString("N") + ".invalid";
+        File.Move(_settingsPath, recoveredPath);
+        RecoveredSettingsPath = recoveredPath;
+        return Normalize(new AppSettings());
     }
 
     private static AppSettings Normalize(AppSettings settings)
@@ -202,4 +215,5 @@ public sealed class SettingsService
     }
 
     public string SettingsPath => _settingsPath;
+    public string? RecoveredSettingsPath { get; private set; }
 }

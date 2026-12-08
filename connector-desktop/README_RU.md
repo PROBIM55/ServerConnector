@@ -77,6 +77,33 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "connector-desktop/build_msi
 
 Во время сборки `build_msi.ps1` автоматически подготавливает встроенный bundled git (MinGit) в `Connector.Desktop/tools/git`, чтобы клиентам не требовалась отдельная установка Git.
 
+## Тестовая сборка на Windows-сервере
+
+Рабочий контур сборки использует постоянный checkout ServerConnector в
+`C:\ConnectorBuild\src` на `VDSWIN2K22`, SDK из `global.json` в
+`C:\ConnectorBuild\dotnet` и PowerShell 7 в `C:\PlatformRelease\tools\PowerShell7`.
+Сервер сам загружает коммит из GitHub. Сборка и тесты используют отдельные
+рабочие каталоги и кэш NuGet, общий лимит ресурсов Платформы и один узел MSBuild.
+
+После коммита и push запустите из этого checkout в PowerShell 7:
+
+```powershell
+./connector-desktop/scripts/get_remote_connector_build.ps1 -Remote <имя-в-ssh-config> -Branch <ветка-на-GitHub> -OutputDirectory <папка-для-zip>
+```
+
+Для ключа, заданного вне SSH-конфигурации, передайте `-IdentityFile`. Ключ
+сервера должен быть известен OpenSSH. Скрипт скачивает ZIP и проверяет SHA-256.
+Внутри есть `Connector.Desktop.exe`, точный коммит в `build.json` и результаты
+проверок настроек и восстановления подключения. Это сборка для проверки WPF
+клиента на Windows с WebView2. Внешние CAD-инструменты и машинные компоненты
+ставятся штатным установщиком. Для автономной проверки интерфейса распакуйте
+ZIP и запустите из его каталога `./UiSmoke.exe webview <новая-временная-папка>`.
+Тест использует отдельный профиль и не подключается к рабочему серверу.
+
+Выпуск подписанного установщика остается в `build-unified-connector-candidate.yml`
+и существующем процессе публикации. На сервере сборки архивы остаются в
+`C:\ConnectorBuild\runs`; после загрузки их можно удалить по идентификатору запуска.
+
 ## Самодостаточный пакет обновления
 
 `scripts/build_package_update.ps1` собирает новый Velopack-пакет в отдельную

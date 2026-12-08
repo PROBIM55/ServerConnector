@@ -6,6 +6,39 @@ namespace Connector.Desktop.Tests;
 
 public sealed class AtomicSettingsSaveTests
 {
+    [Theory]
+    [InlineData("{")]
+    [InlineData("null")]
+    [InlineData("")]
+    public void UnreadableJsonIsPreservedAndDoesNotPreventStartup(string original)
+    {
+        var directory = Directory.CreateTempSubdirectory("connector-settings-");
+        try
+        {
+            var path = Path.Combine(directory.FullName, "settings.json");
+            File.WriteAllText(path, original);
+            var service = new SettingsService(path);
+
+            var settings = service.Load();
+
+            Assert.NotEmpty(settings.DeviceId);
+            Assert.Empty(settings.TokenCipherBase64);
+            Assert.False(File.Exists(path));
+            var recovered = Assert.Single(Directory.GetFiles(directory.FullName, "*.invalid"));
+            Assert.Equal(recovered, service.RecoveredSettingsPath);
+            Assert.Equal(original, File.ReadAllText(recovered));
+
+            service.Save(new AppSettings { DeviceId = "saved-after-recovery" });
+            Assert.Equal("saved-after-recovery", service.Load().DeviceId);
+            Assert.Null(service.RecoveredSettingsPath);
+            Assert.Equal(original, File.ReadAllText(recovered));
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
     [Fact]
     public void FailedReplacementPreservesCompletePreviouslySavedSettings()
     {

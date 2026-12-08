@@ -1308,6 +1308,10 @@ public partial class MainWindow : Window, IShellHost, IConnectorHost
     private void LoadSettingsToUi()
     {
         _settings = _settingsService.Load();
+        if (_settingsService.RecoveredSettingsPath is string recoveredSettingsPath)
+        {
+            AppendLog("Файл настроек поврежден. Загружены настройки по умолчанию. Исходный файл сохранен: " + recoveredSettingsPath);
+        }
         var shouldPersist = false;
 
         if (!string.IsNullOrWhiteSpace(_settings.SmbLogin))
