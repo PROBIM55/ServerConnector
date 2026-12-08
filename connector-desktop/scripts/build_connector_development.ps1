@@ -37,7 +37,11 @@ if ($BuildChild) {
     & (Join-Path $PSScriptRoot 'verify_source_boundaries.ps1')
     & $dotnet publish $project @publish @sequential -o $app
     if ($LASTEXITCODE) { throw 'Desktop publish failed.' }
-    $filter = 'FullyQualifiedName~Settings|FullyQualifiedName~CommonConnectionRecovery|FullyQualifiedName~CommonAccessRuntime|FullyQualifiedName~ConnectorBrowserSignIn'
+    # The SSH session has no interactive Windows profile for DPAPI CurrentUser protection.
+    # PlatformSettingsPersistenceTests still run in the normal Windows CI suite.
+    $testClasses = @('AtomicSettingsSaveTests', 'ParallelSettingsTests', 'SettingsUpgradeCompatibilityTests',
+        'CommonConnectionRecoveryTests', 'CommonAccessRuntimeTests', 'ConnectorBrowserSignInTests')
+    $filter = $testClasses.ForEach({ "FullyQualifiedName~$_" }) -join '|'
     & $dotnet test $testProject -c Release @sequential --artifacts-path $artifacts -p:RestoreLockedMode=true --filter $filter --logger 'trx;LogFileName=settings-and-recovery.trx' --results-directory $run
     if ($LASTEXITCODE) { throw 'Desktop settings and connection regression tests failed.' }
 
