@@ -814,7 +814,8 @@ public sealed class GraphiteDesktopController : IAsyncDisposable
                     ? "Сервер не успел подтвердить отзыв доступа. Повторите выход через минуту."
                     : "Выход не завершён. Проверьте соединение и повторите попытку." :
                 _commonAccess.DisplayStatus == "Требуется вход" ? "Войдите через Платформу повторно." :
-                _commonAccess.ProblemText ?? "Не удалось завершить подключение. Повторите попытку.";
+                _commonAccess.ProblemText ?? CommonAccessRuntime.NetworkFailureText(ex)
+                    ?? "Не удалось завершить подключение. Повторите попытку.";
             // Codes are defined locally; never log an exception message/body,
             // which can carry server credentials or transport identifiers.
             var code = ex switch

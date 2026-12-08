@@ -168,6 +168,18 @@ public sealed class CommonAccessRuntimeTests : IDisposable
             CommonAccessRuntime.ProblemTextFor("netbird_up_failed_repeatedly"));
     }
 
+    [Theory]
+    [InlineData(System.Net.Http.HttpRequestError.NameResolutionError, "DNS")]
+    [InlineData(System.Net.Http.HttpRequestError.SecureConnectionError, "защищенное соединение")]
+    public void TransportFailureTextUsesTheErrorCodeWithoutTheExceptionMessage(
+        System.Net.Http.HttpRequestError error, string expected)
+    {
+        var failure = new System.Net.Http.HttpRequestException(error, "fixture credential");
+        var text = CommonAccessRuntime.NetworkFailureText(failure);
+        Assert.Contains(expected, text);
+        Assert.DoesNotContain("fixture credential", text);
+    }
+
     public void Dispose()
     {
         if (Directory.Exists(_root)) Directory.Delete(_root, recursive: true);

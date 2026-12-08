@@ -111,6 +111,15 @@ public sealed class CommonAccessRuntime : ICommonConnectorRequestTransport, IOve
         _ => null,
     };
 
+    public static string? NetworkFailureText(Exception exception) => exception switch
+    {
+        HttpRequestException { HttpRequestError: HttpRequestError.NameResolutionError } =>
+            "Не удалось получить адрес сервера через DNS. Проверьте сеть или обратитесь к администратору.",
+        HttpRequestException { HttpRequestError: HttpRequestError.SecureConnectionError } =>
+            "Не удалось проверить защищенное соединение с сервером. Проверьте дату и время и обратитесь к администратору сети, если ошибка повторится.",
+        _ => null,
+    };
+
     /// <summary>
     /// Completes when the connect finished (true) or its server wait went to the background
     /// (false), so startup work does not wait for the server behind a background connect.

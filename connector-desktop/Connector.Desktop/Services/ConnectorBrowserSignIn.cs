@@ -55,8 +55,11 @@ public sealed class ConnectorBrowserSignIn
         }
         catch(OperationCanceledException) when(!cancellationToken.IsCancellationRequested)
         { throw new ConnectorSignInException("Время входа истекло. Нажмите «Войти через Платформу» ещё раз."); }
-        catch(HttpRequestException)
-        { throw new ConnectorSignInException("Сервис входа недоступен. Проверьте интернет и повторите вход."); }
+        catch(HttpRequestException exception)
+        {
+            throw new ConnectorSignInException(CommonAccessRuntime.NetworkFailureText(exception)
+                ?? "Сервис входа недоступен. Проверьте интернет и повторите вход.");
+        }
         catch(JsonException)
         { throw new ConnectorSignInException("Не удалось завершить вход. Повторите попытку позже."); }
         finally { _active.Release(); }

@@ -955,7 +955,8 @@ public partial class MainWindow : Window, IShellHost, IConnectorHost
             if (_runtimeServices.CommonOperations.IsLatest(attempt.Generation))
                 AppendLog(ex is Connector.Access.Client.ConnectorClockSkewException skew
                     ? "Не удалось восстановить подключение: " + CommonAccessRuntime.ClockSkewText(skew.Skew)
-                    : $"Не удалось восстановить подключение ({Connector.Network.CommonConnectorProvisioningWaiter.Describe(ex)}).");
+                    : CommonAccessRuntime.NetworkFailureText(ex)
+                        ?? $"Не удалось восстановить подключение ({Connector.Network.CommonConnectorProvisioningWaiter.Describe(ex)}).");
         }
     }
 
@@ -996,7 +997,8 @@ public partial class MainWindow : Window, IShellHost, IConnectorHost
         }
         catch (Exception ex)
         {
-            AppendLog("Автоподключение не выполнено: " + ex.Message);
+            AppendLog(CommonAccessRuntime.NetworkFailureText(ex)
+                ?? $"Автоподключение не выполнено ({Connector.Network.CommonConnectorProvisioningWaiter.Describe(ex)}).");
             _serverConnectionFailed = true;
             UpdateHeaderStatusUi();
         }
@@ -1412,12 +1414,18 @@ public partial class MainWindow : Window, IShellHost, IConnectorHost
         // The Tekla local-path / publish-source TextBoxes live in the Стандарт module's StandardView; the module
         // populates them from _settings in its RefreshUi() (called from the ctor and after each token-connect).
         // restore the VPN config (decrypt) so "Включить VPN" works after a restart without re-connecting
-        if (!string.IsNullOrWhiteSpace(_settings.VpnConfigCipherBase64))
+        if (!SettingsService.TryDecryptToken(_settings.VpnConfigCipherBase64, out var vpnConfig))
         {
-            _lastVpnConfig = SettingsService.DecryptToken(_settings.VpnConfigCipherBase64);
+            _settings.VpnConfigCipherBase64 = string.Empty;
+            AppendLog("Не удалось прочитать сохраненную конфигурацию ВПН. Подключитесь повторно.");
         }
+        _lastVpnConfig = vpnConfig;
 
-        var token = SettingsService.DecryptToken(_settings.TokenCipherBase64);
+        if (!SettingsService.TryDecryptToken(_settings.TokenCipherBase64, out var token))
+        {
+            _settings.TokenCipherBase64 = string.Empty;
+            AppendLog("Не удалось прочитать сохраненный токен. Введите токен заново.");
+        }
         _connector?.LoadFromSettings(token);
         SyncFeatureModules();
 

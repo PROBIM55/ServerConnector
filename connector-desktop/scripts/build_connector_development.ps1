@@ -37,7 +37,7 @@ if ($BuildChild) {
     & (Join-Path $PSScriptRoot 'verify_source_boundaries.ps1')
     & $dotnet publish $project @publish @sequential -o $app
     if ($LASTEXITCODE) { throw 'Desktop publish failed.' }
-    $filter = 'FullyQualifiedName~Settings|FullyQualifiedName~CommonConnectionRecovery'
+    $filter = 'FullyQualifiedName~Settings|FullyQualifiedName~CommonConnectionRecovery|FullyQualifiedName~CommonAccessRuntime|FullyQualifiedName~ConnectorBrowserSignIn'
     & $dotnet test $testProject -c Release @sequential --artifacts-path $artifacts -p:RestoreLockedMode=true --filter $filter --logger 'trx;LogFileName=settings-and-recovery.trx' --results-directory $run
     if ($LASTEXITCODE) { throw 'Desktop settings and connection regression tests failed.' }
 
@@ -88,6 +88,13 @@ try {
 finally {
     foreach ($name in @('app', 'smoke', 'obj')) {
         $directory = Join-Path $run $name
-        if (Test-Path -LiteralPath $directory) { Remove-Item -LiteralPath $directory -Recurse -Force }
+        if (Test-Path -LiteralPath $directory) {
+            $item = Get-Item -LiteralPath $directory
+            if (!$item.FullName.StartsWith($run + '\', [StringComparison]::OrdinalIgnoreCase) -or
+                ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+                throw "Refusing to clean up unexpected build path: $directory"
+            }
+            Remove-Item -LiteralPath $item.FullName -Recurse -Force
+        }
     }
 }

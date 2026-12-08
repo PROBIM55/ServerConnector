@@ -7,6 +7,15 @@ namespace Connector.Desktop.Tests;
 public sealed class AtomicSettingsSaveTests
 {
     [Theory]
+    [InlineData("not-base64")]
+    [InlineData("AQIDBA==")]
+    public void InvalidSavedCredentialReturnsNoValue(string ciphertext)
+    {
+        Assert.False(SettingsService.TryDecryptToken(ciphertext, out var value));
+        Assert.Empty(value);
+    }
+
+    [Theory]
     [InlineData("{")]
     [InlineData("null")]
     [InlineData("")]

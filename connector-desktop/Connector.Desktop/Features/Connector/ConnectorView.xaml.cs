@@ -1,5 +1,7 @@
 using System.Windows;
 using Connector.Desktop.Models;
+using Connector.Desktop.Services;
+using Connector.Network;
 
 namespace Connector.Desktop.Features.Connector;
 
@@ -55,10 +57,11 @@ public partial class ConnectorView : System.Windows.Controls.UserControl
         }
         catch (Exception ex)
         {
-            _host.Log("Ошибка автоподключения по токену: " + ex.Message);
+            var networkMessage = CommonAccessRuntime.NetworkFailureText(ex);
+            _host.Log(networkMessage ?? $"Ошибка подключения по токену ({CommonConnectorProvisioningWaiter.Describe(ex)}).");
             _host.SetServerConnectionFailed(true);
             _host.UpdateHeaderStatus();
-            _host.ShowDialog(ex.Message, "Ошибка подключения", MessageBoxButton.OK, MessageBoxImage.Error);
+            _host.ShowDialog(networkMessage ?? ex.Message, "Ошибка подключения", MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
 

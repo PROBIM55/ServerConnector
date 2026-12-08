@@ -217,6 +217,8 @@ internal static class GraphiteWebSmoke
         AppSettings seeded = settings.Load();
         seeded.AutoStart = false;
         seeded.UiTheme = "dark";
+        seeded.TokenCipherBase64 = "not-base64";
+        seeded.VpnConfigCipherBase64 = "AQIDBA==";
         seeded.ConverterOutputDirectory = Directory.CreateDirectory(Path.Combine(fixtureRoot, "results")).FullName;
         settings.Save(seeded);
 
@@ -238,6 +240,9 @@ internal static class GraphiteWebSmoke
             webViewUserDataDirectory: webViewProfile,
             loadedInitializationCompleted: () => loadedInitialization.TrySetResult()));
         bool applicationWindowRegistered = Application.Current.Windows.Count == applicationWindowsBefore + 1;
+        var startupLog = (window.FindName("LogTextBox") as System.Windows.Controls.TextBox)?.Text ?? "";
+        bool damagedCredentialsReported = startupLog.Contains("Не удалось прочитать сохраненный токен.", StringComparison.Ordinal)
+            && startupLog.Contains("Не удалось прочитать сохраненную конфигурацию ВПН.", StringComparison.Ordinal);
         var view = window.FindName("GraphiteWebHost") as GraphiteWebView
             ?? throw new InvalidOperationException("Actual MainWindow Graphite host was not composed.");
         var tray = typeof(MainWindow).GetField("_trayIcon", BindingFlags.Instance | BindingFlags.NonPublic)?.GetValue(window)
@@ -276,7 +281,7 @@ internal static class GraphiteWebSmoke
             offscreen = window.Left + window.ActualWidth <= SystemParameters.VirtualScreenLeft;
             trayHiddenDuringLoaded = !tray.Visible;
             externalLoadedActionsSuppressed = autoStart.Calls == 0 && !runtime.Host.IsRunning && !backgroundAgent.IsRunning;
-            if (!windowShown || !loadedHooksRun || !windowNeverForeground || !offscreen || !trayHiddenDuringLoaded || !externalLoadedActionsSuppressed)
+            if (!damagedCredentialsReported || !windowShown || !loadedHooksRun || !windowNeverForeground || !offscreen || !trayHiddenDuringLoaded || !externalLoadedActionsSuppressed)
                 throw new InvalidOperationException("MainWindow Show/Loaded did not preserve the isolated offscreen lifecycle contract.");
             // Either the page title bar moves the window, or the system caption came back.
             captionMode = view.NonClientRegionEnabled
@@ -330,14 +335,14 @@ internal static class GraphiteWebSmoke
                 $"userStateUnchanged={userStateUnchanged}.");
         await File.WriteAllTextAsync(Path.Combine(output, "main-window-native-acceptance.json"), JsonSerializer.Serialize(new
         {
-            actualMainWindow = true, windowShown, loadedHooksRun, offscreen, windowNeverForeground, trayHiddenDuringLoaded,
+            actualMainWindow = true, damagedCredentialsReported, windowShown, loadedHooksRun, offscreen, windowNeverForeground, trayHiddenDuringLoaded,
             externalLoadedActionsSuppressed, nonClientRegionEnabled = view.NonClientRegionEnabled, captionMode,
             expectedApplicationVersion, snapshotApplicationVersion, settingsRpcPersisted, themePersisted,
             autoStartRedirectedToInjectedService = autoStart.Calls == 1, applicationWindowRegistered, applicationWindowsRestored,
             presentationDetached, cleanupCompleted, isolatedWebViewProfileCreated = Directory.Exists(webViewProfile),
             networkAndUiUpdateWorkflowExecuted = false, userSettingsTouched = !userStateUnchanged
         }, Indented));
-        Console.WriteLine("PASS: actual MainWindow.Show/Loaded offscreen without activation; caption mode valid; sign-in screen; autostart and theme persisted through RPC and hydrated after reload; real user state unchanged.");
+        Console.WriteLine("PASS: actual MainWindow.Show/Loaded with damaged credentials; offscreen without activation; caption mode valid; sign-in screen; autostart and theme persisted through RPC and hydrated after reload; real user state unchanged.");
     }
 
     private static ShellViewModel CreateIsolatedShell(IsolatedHost host, ConnectorRuntimeServices runtime, string output, string name) =>

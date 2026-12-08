@@ -214,6 +214,20 @@ public sealed class SettingsService
         return Encoding.UTF8.GetString(plain);
     }
 
+    public static bool TryDecryptToken(string cipherBase64, out string value)
+    {
+        try
+        {
+            value = DecryptToken(cipherBase64);
+            return true;
+        }
+        catch (Exception error) when (error is FormatException or CryptographicException)
+        {
+            value = string.Empty;
+            return false;
+        }
+    }
+
     public string SettingsPath => _settingsPath;
     public string? RecoveredSettingsPath { get; private set; }
 }
